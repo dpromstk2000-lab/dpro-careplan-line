@@ -1,0 +1,129 @@
+name: DPRO CAREPLAN owner R1.1
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/dpro-careplan-owner-r1-1.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+  pages: write
+concurrency:
+  group: dpro-careplan-owner-r1
+  cancel-in-progress: false
+jobs:
+  verify-and-publish:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - name: Apply guarded patch
+        shell: bash
+        run: |
+          set -euo pipefail
+          cat > /tmp/cp-patch.py <<'CP_PATCH'
+          from pathlib import Path
+          import subprocess,sys
+          r=Path(sys.argv[1]); expected={'owner.html':'cdf3c7382a7a550e35a89bd493f8c65aa91cfc69','owner.js':'b7a659ecda388da2cd3a7dca169743b35373e901','careplan-owner-r1.css':'6d8aaf9d64fcf3aeb04b5089d38c19bb0f4afea6','careplan-owner-r1.js':'9ea35e0c26cc052e62a2ac7ea7a50dba5c9957f5','owner.css':'9458e632f05ca599c6d9f2723c5fd92112cfbab8'}
+          for p,s in expected.items():
+           a=subprocess.check_output(['git','hash-object',str(r/p)],text=True).strip()
+           if a!=s:raise SystemExit('SOURCE_DRIFT '+p+' '+a)
+          def rep(s,a,b):
+           assert s.count(a)==1,('ANCHOR',a,s.count(a));return s.replace(a,b,1)
+          h=(r/'owner.html').read_text();j=(r/'owner.js').read_text();c=(r/'careplan-owner-r1.css').read_text()
+          h=rep(h,'careplan-owner-r1.css?v=20261202-r1','careplan-owner-r1.css?v=20261202-r1.1');h=rep(h,'owner.js?v=20261202-r1','owner.js?v=20261202-r1.1');h=rep(h,'<h2>期限が近い利用者</h2>','<h2>認定・見直し期限の確認</h2>');h=rep(h,'<h2>今後の担当者会議</h2>','<h2>担当者会議の確認</h2>')
+          old='<button data-cp-mode="day" class="btn secondary" type="button">日</button><button data-cp-mode="week" class="btn secondary" type="button">週</button><button data-cp-mode="month" class="btn secondary" type="button">月</button>'
+          h=rep(h,old,''.join(f'<button data-cp-mode="{v}" class="btn secondary" type="button">{l}</button>' for v,l in [('month','月'),('week','週'),('day','日')]))
+          # Date labels depend on JST date only; no mutation of business records or API count.
+          for a,b in [('認定 ${safe(D.fmtDate(x.certificationValidTo))}','認定 ${safe(D.fmtDate(x.certificationValidTo))}${x.certificationValidTo<today()?\'（期限超過）\':\'\'}'),('見直し ${safe(D.fmtDate(x.nextReviewDue))}','見直し ${safe(D.fmtDate(x.nextReviewDue))}${x.nextReviewDue<today()?\'（期限超過）\':\'\'}'),('期限が近い利用者はいません。','取得範囲内に確認対象はありません。'),('今後の担当者会議はありません。','取得範囲内に担当者会議はありません。'),('${safe(x.scheduledStart?D.fmt(x.scheduledStart):"日時調整中")} ${safe(x.location||"")}','${safe(x.scheduledStart?D.fmt(x.scheduledStart):"日時調整中")} ${safe(x.location||"")}${x.scheduledStart&&window.CAREPLAN_R1.dateKey(x.scheduledStart)&&window.CAREPLAN_R1.dateKey(x.scheduledStart)<today()&&["planning","inviting","scheduled"].includes(x.status)?\' ／ 予定日経過・状態確認\':\'\'}')]:j=rep(j,a,b)
+          c+='''\n/* CAREPLAN R1.1: full-height document navigation, no nested vertical clip. */
+          .owner-body .owner-sidebar{position:static!important;top:auto!important;height:auto!important;max-height:none!important;overflow:visible!important;align-self:stretch;min-width:0}
+          .owner-body .owner-nav{overflow:visible!important;min-width:0}
+          .owner-body .owner-nav button{min-width:0;white-space:normal;overflow-wrap:anywhere;line-height:1.45}
+          .owner-body .owner-nav button span{flex:0 0 28px}
+          .owner-body .owner-summary-card{min-height:94px}
+          .owner-body .deadline-date{white-space:normal;overflow-wrap:anywhere;line-height:1.6}
+          @media(min-width:851px){.owner-body .owner-summary-grid> :nth-child(n+9){grid-column:span 2}}
+          @media(max-width:850px){.owner-body .owner-nav{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}.owner-body .owner-sidebar{padding:14px}.owner-body .owner-nav button{padding:9px 7px;gap:6px;font-size:13px}.owner-body .cp-r1-guide{margin-top:10px}}
+          '''
+          (r/'owner.html').write_text(h);(r/'owner.js').write_text(j);(r/'careplan-owner-r1.css').write_text(c)
+          CP_PATCH
+          cat > /tmp/cp-integration.py <<'CP_INTEGRATION'
+          from pathlib import Path
+          from playwright.sync_api import sync_playwright
+          from urllib.parse import urlparse
+          import sys,json,os,shutil
+          root=Path(sys.argv[1]).resolve()
+          with sync_playwright() as sp:
+              opts={'headless':True,'args':['--no-sandbox']}
+              if shutil.which('chromium'):opts['executable_path']=shutil.which('chromium')
+              browser=sp.chromium.launch(**opts);page=browser.new_page(viewport={'width':1440,'height':900});page.set_default_timeout(10000);errors=[];page.on('pageerror',lambda e:errors.append(str(e)))
+              # Every request is fulfilled from repository files or fixture data. No external traffic.
+              reqs=[]
+              def route(r):
+                  u=urlparse(r.request.url)
+                  if u.hostname=='careplan-qa.invalid':
+                      p=(root/u.path.lstrip('/')).resolve()
+                      if p.is_file() and root in p.parents:r.fulfill(path=str(p))
+                      else:r.fulfill(status=404,body='not found')
+                      return
+                  if u.hostname!='dpro-careplan-line-api.dpromstk2000.workers.dev':r.abort();return
+                  path=u.path;reqs.append((r.request.method,path));headers={'access-control-allow-origin':'*','access-control-allow-headers':'*','access-control-allow-methods':'GET,POST,OPTIONS'}
+                  if r.request.method=='OPTIONS':r.fulfill(status=204,headers=headers);return
+                  if path=='/owner/login':d={'ok':True,'token':'fixture-token-not-real','organization':{'organization_code':'dpro_careplan_demo','organization_name':'架空事業所'},'staff':{'full_name':'架空管理者','role_type':'manager','staff_code':'DEMO-MANAGER'}}
+                  elif path=='/owner/dashboard':d={'summary':{'activeClients':3,'todayAppointments':5},'deadlines':[{'clientId':'fake','clientName':'架空利用者','certificationValidTo':'2026-01-01'}],'staffWorkload':[{'fullName':'架空職員','primaryClients':2}],'upcomingMeetings':[{'clientId':'fake','clientName':'架空利用者','scheduledStart':'2026-01-01T10:00:00+09:00','status':'scheduled'}]}
+                  elif path=='/public-config':d={'ok':True,'systemCode':'CAREPLAN','organization':{'organizationCode':'dpro_careplan_demo','organizationName':'架空事業所','environment':'demo'},'settings':{'appointmentUnitMinutes':30}}
+                  elif path in ['/owner/intakes','/owner/clients','/owner/documents','/owner/notifications','/owner/link-requests']:d={'ok':True,'intakes':[],'clients':[],'documents':[],'notifications':[],'requests':[]}
+                  else:r.fulfill(status=403,headers=headers,content_type='application/json',body='{"message":"Unexpected mocked route"}');return
+                  r.fulfill(status=200,headers=headers,content_type='application/json',body=json.dumps(d))
+              page.route('**/*',route);page.goto('https://careplan-qa.invalid/owner.html');page.locator('#careplanQuickLogin').click();page.locator('#summaryGrid .owner-summary-card').first.wait_for();assert page.locator('#summaryGrid .owner-summary-card').count()==10
+              assert '期限超過' in page.locator('#deadlineList').inner_text()
+              assert '予定日経過' in page.locator('#upcomingMeetingList').inner_text()
+              for width,height in [(1440,400),(1440,900),(1024,600),(390,844)]:
+                  page.set_viewport_size({'width':width,'height':height})
+                  assert page.evaluate('''()=>{const s=document.querySelector('.owner-sidebar'),g=document.querySelector('.cp-r1-guide');const a=s.getBoundingClientRect(),b=g.getBoundingClientRect();return getComputedStyle(s).overflowY==='visible'&&b.bottom<=a.bottom+1&&document.documentElement.scrollWidth<=innerWidth}'''),(width,height)
+                  page.locator('.cp-r1-guide').scroll_into_view_if_needed()
+              page.set_viewport_size({'width':1440,'height':900})
+              assert page.locator('[data-cp-mode]').all_text_contents()==['月','週','日']
+              page.locator('[data-view=calendar]').click();page.locator('#viewCalendar').wait_for();page.locator('[data-cp-mode=week]').click();assert page.locator('.cp-r1-date').count()==7
+              page.locator('#viewCalendar .cp-r1-back').click();page.locator('#viewDashboard').wait_for();page.locator('#summaryGrid button[data-cp-view=clients]').first.click();page.locator('#viewClients').wait_for();assert page.locator('#clientStatus').input_value()=='active'
+              page.locator('[data-view=settings]').click();page.wait_for_function("document.querySelector('#cpR1SettingsStatus').textContent.includes('取得済み')");assert page.locator('#cpR1SettingsData').inner_text().find('架空事業所')>=0
+              assert not page.locator('#dproGuideEntry').is_visible();assert page.locator('.cp-r1-guide').is_visible();assert not errors,errors
+              page.locator('[data-view=calendar]').click();page.locator('[data-cp-mode=month]').click();page.screenshot(path='/tmp/careplan-r1-desktop.png',full_page=True)
+              page.set_viewport_size({'width':390,'height':844});page.screenshot(path='/tmp/careplan-r1-mobile.png',full_page=True);assert page.evaluate('document.documentElement.scrollWidth<=innerWidth'),'mobile horizontal overflow'
+              assert not [x for x in reqs if x[0]=='POST' and x[1]!='/owner/login'],reqs
+              print('INTEGRATED MOCK QA PASS: login, summary, navigation, filter, calendar, settings, guide, mobile, no external writes');browser.close()
+          CP_INTEGRATION
+          python3 /tmp/cp-patch.py "$PWD"
+          node --check owner.js
+          git diff --check
+          test "$(git diff --name-only | sort | tr '\n' ' ')" = 'careplan-owner-r1.css owner.html owner.js '
+      - name: Browser regression QA (mock API)
+        run: |
+          python3 -m pip install playwright
+          python3 -m playwright install --with-deps chromium
+          python3 /tmp/cp-integration.py "$PWD"
+      - name: Commit verified files only
+        run: |
+          set -euo pipefail
+          git add -- owner.html owner.js careplan-owner-r1.css
+          git diff --cached --check
+          git fetch origin main
+          test "$(git rev-parse HEAD)" = "$(git rev-parse origin/main)"
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m 'CAREPLAN R1.1: unclipped navigation and overdue labels'
+          git push origin HEAD:main
+      - name: Request Pages publication
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X POST repos/${{ github.repository }}/pages/builds || echo 'Verify Pages separately'
+      - name: QA screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: careplan-owner-r1-1-qa
+          path: /tmp/careplan-r1-*.png
+          if-no-files-found: ignore
