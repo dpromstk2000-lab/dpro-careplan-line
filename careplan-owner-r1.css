@@ -10,3 +10,11 @@
 .owner-body .deadline-date{white-space:normal;overflow-wrap:anywhere;line-height:1.6}
 @media(min-width:851px){.owner-body .owner-summary-grid> :nth-child(n+9){grid-column:span 2}}
 @media(max-width:850px){.owner-body .owner-nav{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}.owner-body .owner-sidebar{padding:14px}.owner-body .owner-nav button{padding:9px 7px;gap:6px;font-size:13px}.owner-body .cp-r1-guide{margin-top:10px}}
+
+/* CAREPLAN R1.2: wide desktop workspace; mobile layout unchanged. */
+@media(min-width:1101px){
+  .owner-body .owner-header-inner{max-width:none;width:100%}
+  .owner-body .owner-shell{max-width:none;width:calc(100% - 48px);margin-inline:auto;grid-template-columns:270px minmax(0,1fr)}
+  .owner-body #careplanDemoNav{max-width:none!important;width:calc(100% - 48px)!important;margin-inline:auto!important}
+  .owner-body .owner-content{padding:24px;min-width:0}
+}
