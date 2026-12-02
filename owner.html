@@ -8,6 +8,7 @@
   <title>DPRO 居宅介護支援｜管理者PC</title>
   <link rel="stylesheet" href="styles.css">
   <link rel="stylesheet" href="owner.css">
+  <link rel="stylesheet" href="careplan-owner-r1.css?v=20261202-r1">
 </head>
 <body class="owner-body">
 <header class="owner-header">
@@ -37,15 +38,18 @@
       <div class="owner-profile"><span class="badge">認証済み</span><strong id="ownerName"></strong><small id="ownerMeta"></small></div>
       <nav class="owner-nav" aria-label="管理メニュー">
         <button class="active" data-view="dashboard" type="button"><span>01</span>ダッシュボード</button>
+        <button data-view="calendar" type="button"><span>CAL</span>管理カレンダー</button>
         <button data-view="intakes" type="button"><span>02</span>新規相談</button>
         <button data-view="clients" type="button"><span>03</span>利用者台帳</button>
         <button data-view="links" type="button"><span>04</span>LINE連携承認</button>
         <button data-view="monitoring" type="button"><span>05</span>記録確認</button>
         <button data-view="documents" type="button"><span>06</span>書類確認</button>
         <button data-view="notifications" type="button"><span>07</span>通知管理</button>
+        <button data-view="settings" type="button"><span>SET</span>事業所設定・職員</button>
         <button data-view="system" type="button"><span>08</span>システム確認</button>
       </nav>
       <div class="sidebar-actions"><button id="refreshAll" class="btn secondary" type="button">全体を再読込</button><button id="logout" class="btn danger" type="button">ログアウト</button></div>
+      <a class="cp-r1-guide" href="guide-center.html">？ 操作ガイド</a>
     </aside>
 
     <div class="owner-content">
@@ -58,6 +62,20 @@
           <section class="card owner-panel"><div class="section-head"><h2>最近の新規相談</h2></div><div id="recentIntakeList"></div></section>
           <section class="card owner-panel"><div class="section-head"><h2>今後の担当者会議</h2></div><div id="upcomingMeetingList"></div></section>
         </div>
+      </section>
+
+      <section id="viewCalendar" class="owner-view hidden">
+        <div class="view-heading"><div><p class="eyebrow">CALENDAR & DEADLINES</p><h1>管理カレンダー</h1></div></div>
+        <section class="card owner-panel"><p id="cpR1Scope" class="cp-r1-note"></p><p id="cpR1TodayCount" class="cp-r1-note"></p>
+          <div class="cp-r1-toolbar"><div class="cp-r1-group" aria-label="期間移動"><button id="cpR1Prev" class="btn secondary" type="button">前へ</button><button id="cpR1Today" class="btn secondary" type="button">今日</button><button id="cpR1Next" class="btn secondary" type="button">次へ</button></div><div class="cp-r1-group" aria-label="表示切替"><button data-cp-mode="day" class="btn secondary" type="button">日</button><button data-cp-mode="week" class="btn secondary" type="button">週</button><button data-cp-mode="month" class="btn secondary" type="button">月</button></div></div>
+          <h2 id="cpR1Period" aria-live="polite"></h2><div id="cpR1Grid" class="cp-r1-grid"></div>
+          <div class="cp-r1-section"><h2 id="cpR1Selected" aria-live="polite"></h2><div id="cpR1Items"></div></div>
+        </section>
+      </section>
+      <section id="viewSettings" class="owner-view hidden">
+        <div class="view-heading"><div><p class="eyebrow">OFFICE SETTINGS</p><h1>事業所設定・職員</h1></div><button id="cpR1SettingsReload" class="btn secondary" type="button">再読込</button></div>
+        <section class="card owner-panel"><h2>事業所の設定情報</h2><p class="cp-r1-note">契約前の参照専用画面です。設定変更・職員登録・認証変更は行いません。</p><p id="cpR1SettingsStatus" role="status"></p><div id="cpR1SettingsData"></div></section>
+        <section class="card owner-panel cp-r1-section"><h2>職員の担当状況</h2><p class="cp-r1-note">既存管理者APIの担当状況。全職員台帳・編集機能ではありません。</p><div id="cpR1Staff"></div></section>
       </section>
 
       <section id="viewIntakes" class="owner-view hidden">
@@ -199,7 +217,8 @@
 <footer class="footer"><span id="version"></span></footer>
 <script src="config.js"></script>
 <script src="common.js"></script>
-<script src="owner.js"></script>
+<script src="careplan-owner-r1.js?v=20261202-r1"></script>
+<script src="owner.js?v=20261202-r1"></script>
 <script src="careplan-demo-entry.js?v=20261127-r2"></script>
 </body>
 </html>
