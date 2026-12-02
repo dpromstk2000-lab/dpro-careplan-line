@@ -1,0 +1,254 @@
+name: DPRO CAREPLAN owner R1
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/dpro-careplan-owner-r1.yml'
+  workflow_dispatch:
+permissions:
+  contents: write
+  pages: write
+concurrency:
+  group: dpro-careplan-owner-r1
+  cancel-in-progress: false
+jobs:
+  verify-and-publish:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - name: Public health preflight (GET only)
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl --fail --silent --show-error --max-time 90 https://dpro-careplan-line-api.dpromstk2000.workers.dev/health -o /tmp/careplan-health.json
+          python3 - <<'PYHEALTH'
+          import json
+          h=json.load(open('/tmp/careplan-health.json'))
+          for k in ('ok','dbOk','productionGuard','productionGuardOk'):
+              assert h.get(k) is True, f'Health gate failed: {k}'
+          assert h.get('environment')=='demo', 'Wrong environment'
+          assert h.get('organizationCode')=='dpro_careplan_demo', 'Wrong organization'
+          assert h.get('version')=='CAREPLAN-R3-WORKER-20260825', 'Worker changed: review needed'
+          assert h.get('demoLineDeliveryAllowed') is not True, 'Demo LINE delivery enabled'
+          print({k:h.get(k) for k in ('version','ok','dbOk','environment','organizationCode','productionGuard','productionGuardOk','demoLineDeliveryAllowed')})
+          PYHEALTH
+      - name: Restore verified R1 payloads
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/careplan_r1
+          base64 -d <<'PAYLOAD_0' | gzip -d > /tmp/careplan_r1/careplan-owner-r1.js
+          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
+          r8aXa63cgZYC8Qf+A18Pga23HgAA
+          PAYLOAD_0
+          echo 'c64658f962c979fb729e6ba81590d30e0e870b9ad89cde1a0c1d9c2293b3bc6c  /tmp/careplan_r1/careplan-owner-r1.js' | sha256sum -c -
+          base64 -d <<'PAYLOAD_1' | gzip -d > /tmp/careplan_r1/careplan-owner-r1.css
+          H4sIAAAAAAAC/5VWUY+jNhB+v19Btaq0e1rvAQGSNarUU3XqS1VVfT3dg8F24luwkTFLUrT/vWMDiUmye3svKMhjZuab7/smnz4G
+          f3z+98s/f33+O1C9ZDpQsjoEHz99uKGNVn92grIv0ujDQEXbVOSApZLsF1E3ShsizctD2SAdoa0NPMYUlSqf8oZQKuQWR3Gzz0tV
+          KY1vonBVrqKcK2lQz8R2Z/AmDHPD9gZRVipNjFDSJckLUj5tteokxTeM8JSHeaE0ZRpHzT5oVSVocFNQSko+HSBNqOhavIGENdFb
+          IZFRjStgUSjmquxa9CxaUVTsfjqixJydDKozlZAMr04Jo2ydpiyfTpDivGUGuwwOQNR2NeQ+oK0WdLAPZFgNsBiGAISuli3WrGHE
+          3Cb3tZA12d+G9xHXd3c+rMtvlUTTAYJRL6jZ4TC3v3cjfo8ZdDsjzyu2P30mt6+ICs1KB+uYPyeV2EokoKzWXUCtIdrk37vWCA7J
+          YDhMGlzCg+l8SxqcQop+BzdQ25CSwXx0TapcPTPNK9WjXkMQkYd+xzQbp+mS4Ipx46aNhYQzYSYizG9jP1EY/nqt5aAYHMhTp9FD
+          lF4Ng6LkWeQqvVLwtctfYewEAQOeBeu/DWWnW6ivUcI2/+MLeGdBOBIl9oiyWSdpOfPOknkYOYnDIAyi8MRJo1RVED34QxxH53C1
+          DzcFS2t/dtOAzufmOkYFMz1jctKB00AQHlUAsmqW+eYxL/MuLgRFZ4ySg0e+xJeWF/OVaEFQo1nbMvqb0R37Nvh6DkmWJMVEBjeo
+          WcKTUYwBp0+DluZy7Uv+prDWZ8Kam/M/90DJ4RV5wp05EiB8soEepSfUfQtbg4W591b8x3C0OmWynuLjlSXWmjwhXzpauaGEplcc
+          zcePc370V9B/4FtsDBab5ZdkuvABi0ryPk55TZ+UfCaVU8dBC2KrBg+SeAnJgzLwDVRDwG7BC0Z5xOO5lfQxK9bh4qJoQS52IhNw
+          nuDCx02cLaJ/yMIii5NyzgaYzpfZM/Q7vAPCV6zUImtt+XK6NGMx5cvduBy1dYZZtRsr2ldsdlHrhPiMW5ytMjIHwH4ykAtp1b9H
+          Q5N0ohjqcPIJYj5uAVfssfLQ1TbVXihQfX2l0bdr90obTdz3bJgb8j1IKtDSUmb5ouF8uQKyUxY3s8H/SwDIvvxeMyrILXQ7yXGT
+          QlN3w08v8viNRX7dB1IL5XV9jOkArDMbuRRVdLlCznV74uTLZbtJPLZ7SZNXfXH2jItizwQ+zDRJHUv8jbG5vjGONyzn3XZ8+fA/
+          NCyAJp4KAAA=
+          PAYLOAD_1
+          echo '2d4245d692894411deab5846473263f405f08dc2a602873f80b42fff53ef4590  /tmp/careplan_r1/careplan-owner-r1.css' | sha256sum -c -
+          base64 -d <<'PAYLOAD_2' | gzip -d > /tmp/careplan_r1/sections.html
+          H4sIAAAAAAAC/7VVX0/aUBR/36do+rA3QvS5NiGAhsQwI36BQq/SrPY25QLjjYI4/0YX3JzDxWE0Mieo00wj6j7MtX/4FrullD9F
+          ZvewPjTpOef+zvn9zrmnFGU9TAokkAAlSuAn6IwAskFOBBLPKTSVELlUaoKGWQkoPstFJQWeBxLNvqI6D8MLGSfOivAlAccL0gLN
+          Wh6WkR0nyIG4ArM0GwxMh6OhwCz1mgqFA6HpSDQcY/wyyyTHWKNRNbaXceEHLp7h4hUu5nHxnvETD+Nvw7XfveRO6Z0cCU7hKbta
+          mZOASFv5LVoJeXYsloAy6HJKyD5lzCdBBEiQlb0XOAd5LheEaQmNjO5WMCiAHYYgFONEPnbYtaDAtExTnCJwPpGLA3GC1vcPWp/K
+          xklTW/9IjsTTCHV6YdUyo4BMt4o4kijCGFrNydEUysmAGNsHaFZb3cTqLeO3v4eA2qS8IT011/Td45FIUfAOeQPSz6oDJdkt9CKK
+          Wa0ZR3faynu98rsnCs8hzkfOLEKeZPHM5zkyg1BZAN56w2rlL1/AWoQSSnosbH/FLc7gfJPpSo73ZgEoAuQdoYQMQZKhKNgzmRy3
+          lXWCpxSBp906E9MzKYYa0rlVJLYvewyIxAy85o8gsJiiR1xbfyeDYxo2uHdSDCBEtkrqP+2kN5OTkWCYioXn5iLRqe46erpb14/r
+          +mrerNW1xhdcbJrqjVau9m8k1+1wCp0FIuR4j1d3edM8rZuP965p+Jc9R/TvVovVhl2wXixp3y7t5sjP7TLt+INxvdReHQ1tq2CU
+          TrSLgrFTM3aara+HWD3B6h7OF2w07WhVr1x3RTD2mq2Nn9bn6aZZu+941XOzuoHVJaw+YrWCC2Vy3LVfHYliiENp0lEFikSMlP1l
+          L+P+SXLCQ+Sa9QbKNTAva0QNzzZrEyHc9fWS9lA21n7pV+pf5NJ3D7X6Z/snZeZLgZmI6ywhq5VqNqy2daHdkl9Y07iptSrL+vcD
+          s/jQlvQcqwVcWBuSaIA14ubnR9LtM/wBeHEREMUHAAA=
+          PAYLOAD_2
+          echo '6f20e502e6525e7222208c7cf405c58b6764913fb2de7dbac8059da8c737c2c1  /tmp/careplan_r1/sections.html' | sha256sum -c -
+          base64 -d <<'PAYLOAD_3' | gzip -d > /tmp/careplan_r1/patch.py
+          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
+          PAYLOAD_3
+          echo '5e18fbf0a1c0c1e3e395d9278dc29526f6973ca66d05ce7772265d8f551f3764  /tmp/careplan_r1/patch.py' | sha256sum -c -
+          base64 -d <<'PAYLOAD_4' | gzip -d > /tmp/careplan_r1/qa.py
+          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
+          PAYLOAD_4
+          echo 'e39e25546b1faa1a752fa859211cbeec2b3e8940eee15f28f1274a91d102f4a2  /tmp/careplan_r1/qa.py' | sha256sum -c -
+          base64 -d <<'PAYLOAD_5' | gzip -d > /tmp/careplan_r1/integration.py
+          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
+          o4OrN+4R/klzh02ktniD+i9PXrBDSBAAAA==
+          PAYLOAD_5
+          echo '868ea5db22a02a29951bfac209c07ca432d7d353ef978319c711c11d3fd4ac53  /tmp/careplan_r1/integration.py' | sha256sum -c -
+      - name: Apply exact-source patch and check scope
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 /tmp/careplan_r1/patch.py "$PWD" /tmp/careplan_r1
+          node --check owner.js
+          node --check careplan-owner-r1.js
+          git add -N -- careplan-owner-r1.js careplan-owner-r1.css
+          git diff --check
+          test "$(git diff --name-only | sort | tr '\n' ' ')" = 'careplan-owner-r1.css careplan-owner-r1.js owner.html owner.js '
+      - name: Browser tests (mock network only)
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -m pip install playwright
+          python3 -m playwright install --with-deps chromium
+          python3 /tmp/careplan_r1/qa.py
+          python3 /tmp/careplan_r1/integration.py "$PWD"
+      - name: Commit four verified files only
+        shell: bash
+        run: |
+          set -euo pipefail
+          git add -- owner.html owner.js careplan-owner-r1.js careplan-owner-r1.css
+          git diff --cached --check
+          test "$(git diff --cached --name-only | sort | tr '\n' ' ')" = 'careplan-owner-r1.css careplan-owner-r1.js owner.html owner.js '
+          git fetch origin main
+          test "$(git rev-parse HEAD)" = "$(git rev-parse origin/main)" || { echo 'Concurrent change: stop without overwriting'; exit 1; }
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m 'CAREPLAN R1: owner calendar and read-only office settings'
+          git push origin HEAD:main
+      - name: Request Pages publication (verify separately)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X POST repos/${{ github.repository }}/pages/builds || echo 'Pages publication must be checked separately'
+      - name: QA screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: careplan-owner-r1-qa
+          path: |
+            /tmp/careplan-r1-desktop.png
+            /tmp/careplan-r1-mobile.png
+          if-no-files-found: ignore
