@@ -8,7 +8,7 @@
   <title>DPRO 居宅介護支援｜管理者PC</title>
   <link rel="stylesheet" href="styles.css">
   <link rel="stylesheet" href="owner.css">
-  <link rel="stylesheet" href="careplan-owner-r1.css?v=20261202-r1">
+  <link rel="stylesheet" href="careplan-owner-r1.css?v=20261202-r1.1">
 </head>
 <body class="owner-body">
 <header class="owner-header">
@@ -58,16 +58,16 @@
         <div id="summaryGrid" class="owner-summary-grid"></div>
         <div class="owner-grid two">
           <section class="card owner-panel"><div class="section-head"><h2>ケアマネ担当状況</h2></div><div id="staffWorkload"></div></section>
-          <section class="card owner-panel"><div class="section-head"><h2>期限が近い利用者</h2></div><div id="deadlineList"></div></section>
+          <section class="card owner-panel"><div class="section-head"><h2>認定・見直し期限の確認</h2></div><div id="deadlineList"></div></section>
           <section class="card owner-panel"><div class="section-head"><h2>最近の新規相談</h2></div><div id="recentIntakeList"></div></section>
-          <section class="card owner-panel"><div class="section-head"><h2>今後の担当者会議</h2></div><div id="upcomingMeetingList"></div></section>
+          <section class="card owner-panel"><div class="section-head"><h2>担当者会議の確認</h2></div><div id="upcomingMeetingList"></div></section>
         </div>
       </section>
 
       <section id="viewCalendar" class="owner-view hidden">
         <div class="view-heading"><div><p class="eyebrow">CALENDAR & DEADLINES</p><h1>管理カレンダー</h1></div></div>
         <section class="card owner-panel"><p id="cpR1Scope" class="cp-r1-note"></p><p id="cpR1TodayCount" class="cp-r1-note"></p>
-          <div class="cp-r1-toolbar"><div class="cp-r1-group" aria-label="期間移動"><button id="cpR1Prev" class="btn secondary" type="button">前へ</button><button id="cpR1Today" class="btn secondary" type="button">今日</button><button id="cpR1Next" class="btn secondary" type="button">次へ</button></div><div class="cp-r1-group" aria-label="表示切替"><button data-cp-mode="day" class="btn secondary" type="button">日</button><button data-cp-mode="week" class="btn secondary" type="button">週</button><button data-cp-mode="month" class="btn secondary" type="button">月</button></div></div>
+          <div class="cp-r1-toolbar"><div class="cp-r1-group" aria-label="期間移動"><button id="cpR1Prev" class="btn secondary" type="button">前へ</button><button id="cpR1Today" class="btn secondary" type="button">今日</button><button id="cpR1Next" class="btn secondary" type="button">次へ</button></div><div class="cp-r1-group" aria-label="表示切替"><button data-cp-mode="month" class="btn secondary" type="button">月</button><button data-cp-mode="week" class="btn secondary" type="button">週</button><button data-cp-mode="day" class="btn secondary" type="button">日</button></div></div>
           <h2 id="cpR1Period" aria-live="polite"></h2><div id="cpR1Grid" class="cp-r1-grid"></div>
           <div class="cp-r1-section"><h2 id="cpR1Selected" aria-live="polite"></h2><div id="cpR1Items"></div></div>
         </section>
@@ -218,7 +218,7 @@
 <script src="config.js"></script>
 <script src="common.js"></script>
 <script src="careplan-owner-r1.js?v=20261202-r1"></script>
-<script src="owner.js?v=20261202-r1"></script>
+<script src="owner.js?v=20261202-r1.1"></script>
 <script src="careplan-demo-entry.js?v=20261127-r2"></script>
 </body>
 </html>
