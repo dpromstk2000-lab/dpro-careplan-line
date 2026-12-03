@@ -34,8 +34,16 @@ function area(form,label,name,value,max){const wrap=el('label',undefined,'field'
 function values(form){return Object.fromEntries(new FormData(form).entries())}
 function writable(){return office?.writeEnabled===true&&office.manager===true&&mode()==='production'&&office.environment==='production'&&office.organizationCode===code()}
 function submit(form,text,action){const msg=el('p','','cp-r1-note');msg.setAttribute('role','status');const save=el('button',text,'btn primary');save.type='submit';form.append(save,msg);form.addEventListener('submit',async e=>{e.preventDefault();if(!writable()||save.disabled)return;save.disabled=true;msg.textContent='保存中…';const current=office, generation=epoch;try{await action();if(generation!==epoch||current!==office)return;await loadOffice('保存しました。')}catch(err){if(generation===epoch&&current===office)msg.textContent='保存できません：'+err.message}finally{save.disabled=false;const password=form.querySelector('input[type=password]');if(password)password.value=''}})}
+function displayHours(hours){
+ if(!hours||typeof hours!=='object'||Array.isArray(hours))return '未設定';
+ return Object.entries(dayLabels).map(([k,label])=>{
+  if(!Object.hasOwn(hours,k))return label+'曜日：定休日（営業設定なし）';
+  const v=hours[k];
+  return label+'曜日：'+(Array.isArray(v)&&v.length===2&&v.every(t=>typeof t==='string'&&/^([01]\d|2[0-3]):[0-5]\d$/.test(t))?v.join('〜'):'要確認');
+ }).join('\n');
+}
 function renderOffice(d){const target=$('cpR1SettingsData'),staff=$('cpR1Staff');target.replaceChildren();staff.replaceChildren();const o=d.office,s=d.settings;
- for(const [k,v] of [['事業所名',o.name],['事業所コード',d.organizationCode],['電話番号',o.phone],['メール',o.email],['郵便番号',o.postalCode],['住所',o.address],['予定単位',s.unit+'分'],['標準時間',s.duration+'分'],['LINE連携承認',typeof s.requireLineLinkApproval==='boolean'?(s.requireLineLinkApproval?'必要':'不要'):null],['家族書類提出',typeof s.allowFamilyUpload==='boolean'?(s.allowFamilyUpload?'許可':'不可'):null],['営業時間',Object.entries(s.businessHours||{}).map(([k,v])=>(dayLabels[k]||k)+' '+(Array.isArray(v)?v.join('〜'):String(v))).join('\n')],['臨時休業日',(s.closedDates||[]).join('、')],['公開案内',s.publicNotice]])row(target,k,v);
+ for(const [k,v] of [['事業所名',o.name],['事業所コード',d.organizationCode],['電話番号',o.phone],['メール',o.email],['郵便番号',o.postalCode],['住所',o.address],['予定単位',s.unit+'分'],['標準時間',s.duration+'分'],['LINE連携承認',typeof s.requireLineLinkApproval==='boolean'?(s.requireLineLinkApproval?'必要':'不要'):null],['家族書類提出',typeof s.allowFamilyUpload==='boolean'?(s.allowFamilyUpload?'許可':'不可'):null],['営業時間',displayHours(s.businessHours)],['臨時休業日',(s.closedDates||[]).join('、')],['公開案内',s.publicNotice]])row(target,k,v);
  if(writable()){
   const details=el('details',undefined,'cp-r1-section');details.append(el('summary','事業所設定を編集'));const f=el('form',undefined,'subform');details.append(f);target.append(details);
   for(const [l,k,max] of [['事業所名','name',100],['略称','shortName',50],['電話番号','phone',40],['メール','email',254],['郵便番号','postalCode',12],['住所','address',300]])field(f,l,k,o[k],k==='email'?'email':'text',max).required=k==='name';

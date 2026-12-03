@@ -10,7 +10,7 @@ const roleLabels={manager:"管理者",chief_care_manager:"主任ケアマネ",ca
 const meetingStatusLabels={planning:"調整中",inviting:"案内中",scheduled:"開催予定",held:"開催済み",completed:"記録完了",cancelled:"中止"};
 const certStatusLabels={pending:"申請中",current:"有効",expired:"期限切れ",withdrawn:"取下げ"};
 
-$("version").textContent=c.version||"";
+$("version").textContent="CAREPLAN R4.1 / 管理者PC";
 $("organizationCode").value=c.organizationCode||"";
 fillStaticSelects();
 bindEvents();
