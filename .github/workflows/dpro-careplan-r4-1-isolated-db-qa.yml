@@ -23,8 +23,6 @@ jobs:
           --health-interval 5s
           --health-timeout 5s
           --health-retries 12
-    env:
-      QA_CONTAINER: ${{ job.services.postgres.id }}
     steps:
       - name: Unpack synthetic QA payload and verify exact hash
         shell: bash
@@ -277,6 +275,8 @@ jobs:
           python3 -m py_compile qa_driver.py
       - name: Run synthetic PostgreSQL save and concurrency tests
         shell: bash
+        env:
+          QA_CONTAINER: ${{ job.services.postgres.id }}
         run: |
           set -euo pipefail
           [[ "$QA_CONTAINER" =~ ^[0-9a-f]{12,64}$ ]]
