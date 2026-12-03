@@ -26,6 +26,7 @@ jobs:
           cat > /tmp/careplan_final_public_qa.py <<'PYQA'
           import json, time, traceback
           from pathlib import Path
+          from html.parser import HTMLParser
           from urllib.parse import urljoin, urlparse
           import requests, fitz, zxingcpp
           from PIL import Image
@@ -60,6 +61,44 @@ jobs:
               except Exception as e:
                   check(name,False,type(e).__name__);return None
 
+          class RolePage(HTMLParser):
+              def __init__(self):
+                  super().__init__(convert_charrefs=True)
+                  self.title_parts=[];self.in_title=False;self.scripts=set();self.ids=set();self.text=[]
+              def handle_starttag(self,tag,attrs):
+                  a=dict(attrs)
+                  if tag=='title':self.in_title=True
+                  if tag=='script' and a.get('src'):self.scripts.add(a['src'].split('?')[0])
+                  if a.get('id'):self.ids.add(a['id'])
+              def handle_endtag(self,tag):
+                  if tag=='title':self.in_title=False
+              def handle_data(self,data):
+                  self.text.append(data)
+                  if self.in_title:self.title_parts.append(data)
+
+          role_specs={
+              'owner.html':('DPRO 居宅介護支援｜管理者PC','owner.js',{'loginForm','appPanel','viewDashboard','cpR1SettingsData','cpR1Staff'},'careplan-owner-r4.js'),
+              'owner-ipad.html':('DPRO 居宅介護支援｜管理者・主任ケアマネ iPad','owner-ipad.js',{'loginForm','appPanel','approvalTabCount','deadlineTabCount'},None),
+              'staff.html':('DPRO 居宅介護支援｜ケアマネ実務画面','staff.js',{'loginForm','appPanel','viewToday','appointmentList'},None),
+              'member.html':('DPRO 居宅介護支援｜利用者・家族ポータル','member.js',{'loginPanel','demoLogin','linkForm','portal'},None),
+          }
+          def role_signature(html,page):
+              title,script,ids,extra=role_specs[page]
+              doc=RolePage();doc.feed(html);doc.close()
+              checks={'title':''.join(doc.title_parts).strip()==title,
+                      'brand':'DPRO CARE PLAN' in ' '.join(doc.text),
+                      'scripts':{'config.js','common.js',script,'careplan-demo-entry.js'}.issubset(doc.scripts) and (extra is None or extra in doc.scripts),
+                      'role_ids':ids.issubset(doc.ids)}
+              return all(checks.values()),checks
+
+          def role_link(page):
+              try:
+                  r=get(sys+page);ok,detail=role_signature(r.text,page)
+                  expected=urlparse(sys+page);actual=urlparse(r.url)
+                  same=(actual.scheme,actual.netloc,actual.path)==(expected.scheme,expected.netloc,expected.path)
+                  check('public '+page,200<=r.status_code<300 and same and ok,f'HTTP {r.status_code} {r.url} signature={detail}')
+              except Exception as e:check('public '+page,False,type(e).__name__)
+
           def qr(img):
               return {x.text for x in zxingcpp.read_barcodes(img) if x.text}
 
@@ -84,7 +123,8 @@ jobs:
               link('flyer HTML',flyer,'CAREPLAN')
               saved=link('published flyer PDF',site+'flyer-careplan.pdf',pdf=True)
               if saved: (out/'published-flyer.pdf').write_bytes(saved);pdfcheck('published-flyer',out/'published-flyer.pdf')
-              for page in ['owner.html','owner-ipad.html','staff.html','member.html','system-check.html','guide-center.html','tutorial.html']:
+              for page in role_specs:role_link(page)
+              for page in ['system-check.html','guide-center.html','tutorial.html']:
                   link('public '+page,sys+page,'CAREPLAN')
               for name in ['DPRO_TUTORIAL_CAREPLAN_QUICK_START_V1.0.pdf','DPRO_TUTORIAL_CAREPLAN_DETAILED_MANUAL_V1.0.pdf']:
                   link('manual '+name,sys+name,pdf=True)
