@@ -14,6 +14,9 @@ $("version").textContent="CAREPLAN R4.1 / 管理者PC";
 $("organizationCode").value=c.organizationCode||"";
 fillStaticSelects();
 bindEvents();
+if(c.systemCode==="CAREPLAN"&&c.environment==="demo"&&c.demo===true&&c.organizationCode==="dpro_careplan_demo"&&c.apiBase==="https://dpro-careplan-line-api.dpromstk2000.workers.dev"){
+  const note=document.createElement("p");note.setAttribute("role","note");note.style.cssText="padding:10px 14px;background:#effaf5;color:#164536;border:1px solid #b9dfd1;border-radius:8px;line-height:1.6;margin:10px 0";note.textContent="公開DEMOは閲覧専用です。保存・変更・通知送信・書類ダウンロード・初期化はできません。実在する方の情報は入力しないでください。";loginPanel.before(note);
+}
 window.CAREPLAN_R1.init();
 for(const v of document.querySelectorAll(".owner-view:not(#viewDashboard)")){const b=document.createElement("button");b.type="button";b.className="btn secondary cp-r1-back";b.textContent="← ダッシュボードへ戻る";b.addEventListener("click",()=>switchView("dashboard"));v.prepend(b);}
 const calBack=document.createElement("button");calBack.type="button";calBack.className="btn secondary cp-r1-back";calBack.textContent="← カレンダーへ";calBack.addEventListener("click",()=>switchView("calendar"));$("viewClientDetail").prepend(calBack);
@@ -54,12 +57,22 @@ function isoInput(v){if(!v)return"";const d=new Date(v);if(Number.isNaN(d.getTim
 function today(){return new Date().toLocaleDateString("sv-SE",{timeZone:"Asia/Tokyo"})}
 function infoRows(rows){return`<dl class="info-table">${rows.map(([k,v])=>`<div class="info-row"><dt>${safe(k)}</dt><dd>${safe(v||"-")}</dd></div>`).join("")}</dl>`}
 
-async function login(e){e.preventDefault();const b=$("loginButton");b.disabled=true;try{const data=await D.api("/owner/login",{method:"POST",body:JSON.stringify({organizationCode:$("organizationCode").value.trim(),staffCode:$("staffCode").value.trim(),accessCode:$("accessCode").value})});token=data.token;sessionStorage.setItem(D.ownerTokenKey,token);showApp(data);await refreshAll();D.hide(statusEl)}catch(err){D.show(statusEl,"error",err.message)}finally{b.disabled=false}}
-async function restore(){try{const data=await D.api("/auth/me",{headers:authHeaders()});if(!["manager","chief_care_manager"].includes(data.staff?.role_type))throw new Error("管理者権限が必要です。");showApp(data);await refreshAll()}catch(err){sessionStorage.removeItem(D.ownerTokenKey);token="";D.show(statusEl,"error",err.message||"ログインし直してください。")}}
+async function login(e){e.preventDefault();const b=$("loginButton");b.disabled=true;try{const data=await D.api("/owner/login",{method:"POST",body:JSON.stringify({organizationCode:$("organizationCode").value.trim(),staffCode:$("staffCode").value.trim(),accessCode:$("accessCode").value})});token=data.token;sessionStorage.setItem(D.ownerTokenKey,token);showApp(data);await refreshAll();r9OpenRequestedView(data);D.hide(statusEl)}catch(err){D.show(statusEl,"error",err.message)}finally{b.disabled=false}}
+async function restore(){try{const data=await D.api("/auth/me",{headers:authHeaders()});if(!["manager","chief_care_manager"].includes(data.staff?.role_type))throw new Error("管理者権限が必要です。");showApp(data);await refreshAll();r9OpenRequestedView(data)}catch(err){sessionStorage.removeItem(D.ownerTokenKey);token="";D.show(statusEl,"error",err.message||"ログインし直してください。")}}
 function showApp(data){const s=data.staff||{},o=data.organization||{};window.CAREPLAN_R1.setOrg(o);$("ownerName").textContent=s.full_name||s.fullName||"";$("ownerMeta").textContent=`${label(roleLabels,s.role_type||s.roleType)}／${s.staff_code||s.staffCode||""}`;$("organizationName").textContent=o.organization_name||o.organizationName||"";loginPanel.classList.add("hidden");appPanel.classList.remove("hidden");$("todayLabel").textContent=new Intl.DateTimeFormat("ja-JP",{timeZone:"Asia/Tokyo",dateStyle:"full"}).format(new Date())}
 async function logout(){try{await D.api("/auth/logout",{method:"POST",headers:authHeaders()})}catch{}sessionStorage.removeItem(D.ownerTokenKey);token="";location.reload()}
 async function refreshAll(){try{await Promise.all([loadDashboard(),loadIntakes(),loadClients(),loadLinkRequests(),loadDocuments(),loadNotifications()]);if(current?.client?.id)await openClient(current.client.id,false);D.hide(statusEl)}catch(err){D.show(statusEl,"error",err.message)}}
 
+function r9OpenRequestedView(data){
+  const org=data?.organization,staff=data?.staff;
+  if(c.systemCode!=="CAREPLAN"||c.environment!=="demo"||c.demo!==true||c.organizationCode!=="dpro_careplan_demo"||org?.organization_code!=="dpro_careplan_demo"||org.environment!=="demo"||org.is_demo!==true||org.production_guard!==true||staff?.is_demo!==true||!["manager","chief_care_manager"].includes(staff.role_type))return;
+  const q=new URLSearchParams(location.search);
+  if(q.getAll("view").length!==1)return;
+  const view=q.get("view");
+  if(view===null)return;
+  const allowed=["dashboard","calendar","intakes","clients","links","monitoring","documents","notifications","settings","system"];
+  switchView(allowed.includes(view)?view:"dashboard");
+}
 function switchView(name){document.querySelectorAll(".owner-view").forEach(v=>v.classList.add("hidden"));document.querySelectorAll(".owner-nav button").forEach(b=>b.classList.toggle("active",b.dataset.view===name));const map={dashboard:"viewDashboard",calendar:"viewCalendar",settings:"viewSettings",intakes:"viewIntakes",clients:"viewClients",links:"viewLinks",monitoring:"viewMonitoring",documents:"viewDocuments",notifications:"viewNotifications",system:"viewSystem"};$(map[name]||"viewDashboard").classList.remove("hidden");if(name==="monitoring")renderMonitoringReviews();if(name==="documents")renderDocuments();if(name==="notifications")renderNotifications();if(name==="system")runSystemCheck();if(name==="settings")window.CAREPLAN_R1.loadSettings();if(name==="calendar")window.CAREPLAN_R1.refreshCalendar()}
 
 async function loadDashboard(){dashboard=await D.api("/owner/dashboard",{headers:authHeaders()});renderDashboard()}
