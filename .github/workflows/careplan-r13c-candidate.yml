@@ -64,7 +64,7 @@ jobs:
           cat > /tmp/careplan-r13c-qa.py <<'PYQA'
           import json,os,sys,re,pathlib,mimetypes
           from urllib.parse import urlsplit
-          from playwright.sync_api import sync_playwright
+          from playwright.sync_api import sync_playwright, Error
           import fitz
           ROOT=pathlib.Path(sys.argv[1]).resolve(); OUT=pathlib.Path(sys.argv[2]).resolve(); OUT.mkdir(parents=True,exist_ok=True)
           BASE='https://dpromstk2000-lab.github.io/dpro-careplan-line/'; API='https://dpro-careplan-line-api.dpromstk2000.workers.dev'
@@ -102,7 +102,16 @@ jobs:
                if w in (1440,320):page.screenshot(path=str(OUT/f'{role}-popup-{w}.png'))
                with ctx.expect_page() as pop: d.locator('.cp-support-blue').click()
                g=pop.value;g.wait_for_load_state('domcontentloaded');assert g.locator('.cp-doc-roles [aria-pressed=true]').inner_text().startswith(r['name']);
-               with g.expect_event('close',timeout=2500): g.get_by_role('button',name='このタブを閉じる').click()
+               assert not g.is_closed(), 'guide tab must be open before close action'
+               close_button=g.get_by_role('button',name='このタブを閉じる');close_button.wait_for(state='visible');assert close_button.is_enabled()
+               with g.expect_event('close',timeout=5000):
+                try: close_button.click(timeout=4000)
+                except Error as e:
+                 # Closing the page during the click can interrupt Playwright's acknowledgement.
+                 # Only the specific closed-target error is allowed; the close event must still occur.
+                 if type(e).__name__!='TargetClosedError': raise
+               assert g.is_closed(), 'guide tab did not close'
+               assert not page.is_closed() and page.url==BASE+r['page'], 'original role tab must remain open'
                entry.click()
                with ctx.expect_page() as pop: d.locator('.cp-support-yellow').click()
                pr=pop.value;pr.wait_for_load_state('domcontentloaded');assert pr.locator('.cp-doc-roles [aria-pressed=true]').inner_text().startswith(r['name']);pr.close();assert not d.is_visible()
