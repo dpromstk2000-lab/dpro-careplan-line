@@ -13,7 +13,7 @@ concurrency:
 jobs:
   isolated-qa:
     if: github.ref == 'refs/heads/main'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
@@ -199,7 +199,7 @@ jobs:
   create-review-branch:
     needs: isolated-qa
     if: success()
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     permissions:
       contents: write
     steps:
