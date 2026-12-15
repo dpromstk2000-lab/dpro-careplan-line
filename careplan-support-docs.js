@@ -1,0 +1,18 @@
+(()=>{'use strict';
+const data=window.CAREPLAN_R13C,printMode=document.body.dataset.mode==='print',root=document.getElementById('cp-doc-root'),base='https://dpromstk2000-lab.github.io/dpro-careplan-line/';
+let role=new URLSearchParams(location.search).get('role');if(!Object.hasOwn(data,role))role='owner';let selected=0,mode='quick';
+const node=(tag,cls,txt)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(txt)e.textContent=txt;return e;};
+const button=(txt,fn)=>{const b=node('button','',txt);b.type='button';b.addEventListener('click',fn);return b;};
+const header=node('header','cp-doc-no-print');header.append(node('h1','',printMode?'印刷用操作マニュアル':'役割別操作ガイド'));
+const notice=node('p','cp-doc-no-print','元の業務画面は別タブに残ります。');notice.setAttribute('role','status');header.append(button('このタブを閉じる',()=>{window.close();notice.textContent='閉じられない場合は、ブラウザのタブから元の画面に切り替えてください。';}));root.append(header,notice);
+const back=node('a','cp-doc-no-print','安全な公開DEMOを開く ↗');back.target='_blank';back.rel='noopener noreferrer';root.append(back);
+const roles=node('div','cp-doc-roles cp-doc-no-print'),content=node('div');root.append(roles,content);const roleButtons={};
+for(const [k,r] of Object.entries(data)){const b=button(r.name,()=>{role=k;selected=0;render();});b.append(node('span','cp-doc-role-count',r.topics.length+'業務・FAQ'));roles.append(b);roleButtons[k]=b;}
+function article(t){const a=node('article');a.append(node('h3','',t[0]));const ol=node('ol');for(const s of [t[1],t[2]])ol.append(node('li','',s));a.append(ol);return a;}
+function faq(r){const a=node('article');a.append(node('h3','','よくある質問'));for(const [q,ans] of r.faq)a.append(node('h4','',q),node('p','',ans));return a;}
+function render(){const r=data[role];back.href=base+r.page;for(const [k,b] of Object.entries(roleButtons))b.setAttribute('aria-pressed',String(k===role));content.replaceChildren();
+if(!printMode){const h=node('div','cp-doc-box');h.append(node('h2','',r.name),node('p','cp-doc-note','公開DEMOは閲覧専用です。本番操作は契約状態・認証・権限・事業所のルールに従ってください。'));content.append(h);const layout=node('div','cp-doc-layout'),nav=node('nav'),body=node('div'),select=node('select','cp-doc-mobile');select.setAttribute('aria-label','業務選択');
+const names=r.topics.map(t=>t[0]).concat('よくある質問');names.forEach((s,i)=>{const b=button(s,()=>{selected=i;show();});b.dataset.index=i;nav.append(b);const o=node('option','',s);o.value=i;select.append(o);});select.addEventListener('change',()=>{selected=Number(select.value);show();});
+function show(){select.value=String(selected);for(const b of nav.querySelectorAll('button'))b.setAttribute('aria-pressed',String(Number(b.dataset.index)===selected));body.replaceChildren(selected===r.topics.length?faq(r):article(r.topics[selected]));}layout.append(nav,select,body);content.append(layout);show();
+}else{const a=node('div','cp-doc-actions cp-doc-no-print'),q=button('かんたん操作マニュアル（A4・1枚）',()=>{mode='quick';render();}),d=button('詳細操作マニュアル（全業務）',()=>{mode='detail';render();}),p=button('印刷・PDF保存',()=>window.print());q.setAttribute('aria-pressed',String(mode==='quick'));d.setAttribute('aria-pressed',String(mode==='detail'));a.append(q,d,p);content.append(a);const sheet=node('section','cp-doc-print-sheet');sheet.dataset.mode=mode;sheet.append(node('h2','','DPRO CAREPLAN｜'+r.name),node('p','',mode==='quick'?'かんたん操作マニュアル':'詳細操作マニュアル'));const topics=mode==='quick'?r.topics.filter(t=>t[3]).slice(0,5):r.topics;for(const t of topics){const item=node('article');item.append(node('h3','',t[0]),node('p','','① '+t[1]),node('p','','② '+t[2]));sheet.append(item);}if(mode==='detail')sheet.append(faq(r));sheet.append(node('p','','公開DEMO：閲覧専用。実在情報・書類の入力、登録・保存・送信・初期化は禁止です。'));content.append(sheet);}}
+render();})();
