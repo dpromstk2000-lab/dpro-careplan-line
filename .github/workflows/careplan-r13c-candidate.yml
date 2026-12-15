@@ -165,7 +165,17 @@ jobs:
             try:
              page=newpage(c,prod+'owner.html');fixture(page,'owner');page.locator('#cp-support-entry').click();a=page.locator('.cp-support-green');assert a.get_attribute('target')=='_blank',('target',a.get_attribute('target'));assert a.get_attribute('href')==BASE+'owner.html?r13cTutorial=1',('href',a.get_attribute('href'))
              with c.expect_page() as pop:a.click()
-             q=pop.value;q.wait_for_load_state('domcontentloaded');assert q.url==BASE+'owner.html?r13cTutorial=1',('demo URL',q.url);assert q.locator('#cp-tour').count()==0,'tour must not start before login';assert page.url==prod+'owner.html',('original URL',page.url);assert q.evaluate('window.DPRO_CONFIG.environment')=='demo','destination must use demo config';q.close()
+             q=pop.value
+             q.wait_for_url(BASE+'owner.html?r13cTutorial=1',wait_until='domcontentloaded',timeout=20000)
+             q.locator('#cp-support-entry').wait_for(state='attached',timeout=10000)
+             assert q.url==BASE+'owner.html?r13cTutorial=1',('demo URL',q.url)
+             assert q.locator('#cp-tour').count()==0,'tour must not start before login'
+             assert page.url==prod+'owner.html',('original URL',page.url)
+             assert q.evaluate('window.DPRO_CONFIG.environment')=='demo','destination must use demo config'
+             fixture(q,'owner');q.locator('#cp-tour').wait_for(state='visible',timeout=10000)
+             assert q.url==BASE+'owner.html?r13cTutorial=1' and q.locator('.cp-tour-focus').count()==1,'tour must start only after demo login fixture'
+             assert page.locator('#cp-tour').count()==0,'original production-like tab must not start tour'
+             q.close()
             finally:c.close()
            check('production-like green card routes to approved demo in new tab',production_test)
            def drag_test(width):
