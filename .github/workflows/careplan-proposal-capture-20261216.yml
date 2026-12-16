@@ -1,0 +1,204 @@
+name: CAREPLAN proposal isolated capture 20261216
+on:
+  push:
+    branches: [proposal-careplan-capture-20261216]
+    paths: ['.github/workflows/careplan-proposal-capture-20261216.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: careplan-proposal-capture-20261216
+  cancel-in-progress: false
+jobs:
+  isolated-capture:
+    if: github.repository == 'dpromstk2000-lab/dpro-careplan-line' && github.ref == 'refs/heads/proposal-careplan-capture-20261216'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - name: Checkout approved branch for diff guard
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          path: capture-branch
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify sole change is the capture workflow
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd capture-branch
+          git merge-base --is-ancestor d3dde6be73c5a0428cc361088633e13555a9ce67 HEAD
+          test "$(git diff --name-only d3dde6be73c5a0428cc361088633e13555a9ce67 HEAD)" = '.github/workflows/careplan-proposal-capture-20261216.yml'
+      - name: Checkout original CAREPLAN source at approved SHA
+        uses: actions/checkout@v4
+        with:
+          ref: d3dde6be73c5a0428cc361088633e13555a9ce67
+          path: careplan-source
+          persist-credentials: false
+      - name: Checkout official product photo source at fixed SHA
+        uses: actions/checkout@v4
+        with:
+          repository: dpromstk2000-lab/dpro-line-systems-site
+          ref: cfbaf31566aa8da3aa63464ff3c7cb567f48387b
+          path: careplan-product
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install capture dependencies before isolation
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -m pip install playwright==1.51.0 pillow==11.1.0
+          python -m playwright install --with-deps chromium
+      - name: Capture fixed source with blocked browser egress and local fictional fixtures
+        shell: bash
+        run: |
+          set -euo pipefail
+          cat > "$RUNNER_TEMP/careplan-capture.py" <<'PY_CAPTURE'
+          import hashlib, json, mimetypes, pathlib, re, base64, subprocess, datetime, traceback, os
+          from urllib.parse import urlparse, unquote, parse_qs
+          from playwright.sync_api import sync_playwright
+          from PIL import Image
+          ROOT=pathlib.Path(os.environ['GITHUB_WORKSPACE'])/'careplan-source'
+          PRODUCT=pathlib.Path(os.environ['GITHUB_WORKSPACE'])/'careplan-product'
+          OUT=pathlib.Path(os.environ['GITHUB_WORKSPACE'])/'CAREPLAN_CAPTURE_EVIDENCE'; OUT.mkdir(exist_ok=True)
+          SHA='d3dde6be73c5a0428cc361088633e13555a9ce67'; PSHA='cfbaf31566aa8da3aa63464ff3c7cb567f48387b'
+          BASE='https://dpromstk2000-lab.github.io/dpro-careplan-line/'
+          API='https://dpro-careplan-line-api.dpromstk2000.workers.dev'
+          ORG='dpro_careplan_demo'
+          now=datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=9))); today=now.date().isoformat(); tomorrow=(now.date()+datetime.timedelta(days=1)).isoformat(); future=(now.date()+datetime.timedelta(days=25)).isoformat(); start=today+'T10:00:00+09:00'
+          report={'source_sha':SHA,'product_sha':PSHA,'scope':'Original fixed SHA front-end, intercepted HTTP, fictional fixtures only; no real API, LINE or production auth; not server QA','screens':[],'checks':[],'page_errors':[],'network':[],'unexpected_api':[],'blocked_external':[]}
+          def save(): (OUT/'capture-report.json').write_text(json.dumps(report,ensure_ascii=False,indent=2),encoding='utf-8')
+          def git_head(root): return subprocess.check_output(['git','-C',str(root),'rev-parse','HEAD'],text=True).strip()
+          def check(name,fn):
+           try: fn(); report['checks'].append({'name':name,'result':'PASS'})
+           except Exception as e: report['checks'].append({'name':name,'result':'FAIL','error':str(e)[:500]}); print(name,'FAIL',str(e)[:500])
+           finally: save()
+          assert git_head(ROOT)==SHA and git_head(PRODUCT)==PSHA
+          # Verify the official embedded JPEG before extracting it; never use stock or generated art.
+          def photo():
+           p=PRODUCT/'flyer-careplan.html'; blob=subprocess.check_output(['git','-C',str(PRODUCT),'hash-object',str(p)],text=True).strip(); assert blob=='506e7776829f1bd0a2b80e7f42f708330569a3d8',blob
+           html=p.read_text(encoding='utf-8'); tags=re.findall(r'<img\b[^>]*>',html,re.I|re.S); tags=[x for x in tags if 'hero-photo' in x]; assert len(tags)==1,'hero-photo not unique'; m=re.search(r'data:image/jpeg;base64,([A-Za-z0-9+/=\s]+)',tags[0]); assert m,'missing JPEG'; raw=base64.b64decode(re.sub(r'\s','',m.group(1)),validate=True); out=OUT/'cover-careplan.jpg'; out.write_bytes(raw)
+           with Image.open(out) as im: im.verify()
+           with Image.open(out) as im: dims=im.size
+           report['cover']={'file':out.name,'sha256':hashlib.sha256(raw).hexdigest(),'dimensions':dims,'source_blob':blob,'source':'https://github.com/dpromstk2000-lab/dpro-line-systems-site/blob/'+PSHA+'/flyer-careplan.html'}
+          check('official cover original extraction',photo)
+          organization={'organization_code':ORG,'organizationCode':ORG,'organization_name':'撮影用 ひかり居宅介護支援事業所（架空）','organizationName':'撮影用 ひかり居宅介護支援事業所（架空）','environment':'demo','isDemo':True}
+          manager={'id':'staff-1','full_name':'サンプル 主任','fullName':'サンプル 主任','role_type':'manager','roleType':'manager','staff_code':'DEMO-MANAGER'}
+          staff={'id':'staff-2','full_name':'サンプル ケアマネ','fullName':'サンプル ケアマネ','role_type':'care_manager','roleType':'care_manager','staff_code':'DEMO-CARE-01'}
+          client={'id':'client-1','clientCode':'DEMO-CLIENT-001','fullName':'サンプル 利用者A','status':'active','careLevel':'care_2','primaryStaffName':staff['fullName'],'certificationValidTo':future,'nextReviewDue':future,'planStatus':'active','pendingDocuments':1,'version':1,'emergencySummary':'撮影用架空データ','birthDate':'1945-01-01','address':'架空住所','phone':'000-0000-0000','insurerName':'架空保険者'}
+          intake={'id':'intake-1','intakeCode':'DEMO-INTAKE-001','applicantName':'サンプル ご家族','applicantType':'family','relationship':'家族','phone':'000-0000-0000','createdAt':start,'status':'new','inquirySummary':'退院後の在宅生活に向けたサービスの相談（架空）'}
+          appointment={'id':'appointment-1','clientId':client['id'],'clientName':client['fullName'],'startsAt':start,'status':'scheduled','purpose':'モニタリング訪問','location':'利用者宅（架空）','version':1,'familyNote':'訪問予定のご案内（架空）'}
+          task={'id':'task-1','clientName':client['fullName'],'title':'認定更新の確認','dueAt':start,'status':'open','priority':'high','detail':'架空タスク'}
+          link={'id':'link-1','requestCode':'DEMO-LINK-001','applicantName':'サンプル ご家族','clientName':client['fullName'],'relationship':'長女','phone':'000-0000-0000','createdAt':start}
+          record={'id':'monitor-1','clientName':client['fullName'],'staffName':staff['fullName'],'monitoringMonth':today,'status':'submitted','submittedAt':start,'conditionSummary':'日常生活の状況を確認（架空）','serviceEvaluation':'利用状況を確認（架空）','issues':'次回の訪問で再確認','nextActions':'家族と連絡調整','familyPublicSummary':'訪問時の様子を確認しました（架空）','version':1}
+          request={'id':'request-1','title':'認定結果の写し','dueDate':future,'familyVisible':True,'status':'requested'}
+          document={'id':'doc-1','clientName':client['fullName'],'requestTitle':request['title'],'originalName':'sample.pdf','sizeBytes':12345,'mimeType':'application/pdf','status':'uploaded','requestStatus':'received','createdAt':start,'updatedAt':start}
+          meeting={'id':'meeting-1','clientName':client['fullName'],'startsAt':start,'status':'planning','purpose':'サービス担当者会議','location':'事業所（架空）'}
+          cert={'careLevel':'care_2','validFrom':today,'validTo':future,'insurerName':'架空保険者','status':'current'}
+          plan={'status':'active','nextReviewDue':future,'version':1}
+          family={'fullName':'サンプル ご家族','relationship':'長女','phone':'000-0000-0000','linkStatus':'approved'}
+          # In-memory fixture only. No external fetch or write is permitted, including unknown methods/paths.
+          def response(path,q,method,role,body):
+           if path=='/public-config' and method=='GET': return 200,{'ok':True,'systemCode':'CAREPLAN','organization':organization}
+           if path in ('/owner/login','/staff/login','/member/session') and method=='POST':
+            r='owner' if path=='/owner/login' else 'staff' if path=='/staff/login' else 'member'; return 200,{'ok':True,'token':'isolated-'+r,'staff':manager if r=='owner' else staff,'organization':organization}
+           if path in ('/auth/logout','/member/logout') and method=='POST':return 200,{'ok':True}
+           if path=='/auth/me' and method=='GET':return (200,{'ok':True,'staff':manager if role=='owner' else staff,'organization':organization}) if role else (401,{'message':'模擬：未認証'})
+           if path.startswith('/owner/') and role!='owner':return (401 if not role else 403),{'message':'模擬：権限外'}
+           if path.startswith('/staff/') and role!='staff':return (401 if not role else 403),{'message':'模擬：権限外'}
+           if path.startswith('/member/') and role!='member':return 401,{'message':'模擬：未認証'}
+           if path=='/owner/r4/settings' and method=='POST': return 403,{'message':'模擬：公開DEMO設定保存禁止'}
+           if method=='GET':
+            if path=='/owner/dashboard':return 200,{'summary':{'activeClients':1,'prospectiveClients':1,'newIntakes':1,'pendingLinks':1,'certificationDue':1,'planDue':1,'monitoringReview':1,'documentDue':1,'todayAppointments':1,'openAlerts':1},'staffWorkload':[dict(staff,assignedClients=1,openTasks=1)],'recentIntakes':[intake],'pendingLinks':[link],'monitoringReviews':[record],'deadlines':[dict(client,clientName=client['fullName'])],'upcomingMeetings':[meeting]}
+            if path=='/owner/intakes':return 200,{'intakes':[intake]}
+            if path in ('/owner/clients','/staff/clients'):return 200,{'clients':[client]}
+            if path in ('/owner/clients/client-1','/staff/clients/client-1'):return 200,{'client':client,'staffList':[manager,staff],'familyContacts':[family],'certifications':[cert],'certification':cert,'planCycles':[plan],'planCycle':plan,'assignments':[],'meetings':[meeting],'documentRequests':[request],'monitoringRecords':[record],'appointments':[appointment],'services':[],'coordinationLogs':[],'handoffs':[]}
+            if path=='/owner/link-requests':return 200,{'requests':[link]}
+            if path=='/owner/documents':return 200,{'documents':[document]}
+            if path=='/owner/notifications':return 200,{'notifications':[],'logs':[],'summary':{}}
+            if path=='/owner/r4/calendar':
+             f=q.get('from',[''])[0]; t=q.get('to',[''])[0]; return 200,{'ok':True,'from':f,'to':t,'events':[{'event_date':f,'kind':'home_visit','client_name':client['fullName'],'client_id':client['id'],'status':'scheduled','staff_name':staff['fullName'],'start_at':f+'T10:00:00+09:00'}] if f and t else []}
+            if path=='/owner/r4/office':return 200,{'ok':True,'organizationCode':ORG,'environment':'demo','office':{'name':organization['organizationName'],'organization_name':organization['organizationName'],'phone':'000-0000-0000'},'settings':{},'staff':[manager,staff]}
+            if path=='/staff/dashboard':return 200,{'summary':{'assignedClients':1,'todayAppointments':1,'openTasks':1,'openAlerts':1,'openHandoffs':0},'appointments':[appointment],'tasks':[task],'alerts':[],'handoffs':[],'providerOptions':[],'staffOptions':[manager,staff]}
+            if path=='/member/dashboard':return 200,{'profile':{'role':'family','relationship':'長女','actorName':family['fullName'],'clientName':client['fullName'],'clientCode':client['clientCode'],'primaryCareManager':staff['fullName']},'appointments':[appointment],'documentRequests':[request],'messages':[{'subject':'次回訪問のご案内（架空）','sentAt':start,'body':'次回訪問予定をお知らせします。'}]}
+            if path in ('/health','/version','/admin/system-check'):return 200,{'ok':True,'version':'isolated fixture','database':'MOCK ONLY','checks':[]}
+            if path=='/final-check-not-found':return 404,{'message':'模擬：存在しないAPI'}
+           # Only specifically exercised fictional operations are allowed; no generic successful mutation.
+           if role=='staff' and path=='/staff/appointments/appointment-1/status' and method in ('PATCH','POST'):
+            st=body.get('status');
+            if st in ('confirmed','in_progress','completed','no_show'):appointment['status']=st;appointment['version']+=1;return 200,{'ok':True,'message':'模擬：状態更新'}
+           if role=='staff' and path=='/staff/tasks/task-1/status' and method in ('PATCH','POST'):
+            st=body.get('status');
+            if st in ('in_progress','done'):task['status']=st;return 200,{'ok':True,'message':'模擬：タスク更新'}
+           report['unexpected_api'].append({'method':method,'path':path,'role':role}); return 501,{'message':'隔離撮影：未定義の模擬API（外部送信なし）'}
+          def route_handler(route):
+           r=route.request; u=urlparse(r.url); method=r.method; path=u.path
+           if r.url.startswith(BASE) and method=='GET':
+            rel=unquote(path[len('/dpro-careplan-line/'):]) or 'index.html'; p=(ROOT/rel).resolve()
+            if p.is_relative_to(ROOT.resolve()) and p.is_file() and p.suffix.lower() in ('.html','.js','.css','.png','.pdf','.jpg','.jpeg','.svg','.ico'):
+             route.fulfill(status=200,content_type=mimetypes.guess_type(p)[0] or 'application/octet-stream',body=p.read_bytes());return
+            route.fulfill(status=404,body='Not in fixed source');return
+           if u.scheme=='https' and u.netloc==urlparse(API).netloc:
+            role=r.headers.get('authorization','').replace('Bearer isolated-','') if r.headers.get('authorization','').startswith('Bearer isolated-') else ''
+            if method=='OPTIONS':route.fulfill(status=204,headers={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'*','Access-Control-Allow-Methods':'GET,POST,PATCH,PUT,DELETE,OPTIONS'});return
+            try:body=r.post_data_json or {}
+            except:body={}
+            status,data=response(path,parse_qs(u.query),method,role,body);report['network'].append({'method':method,'path':path,'role':role,'disposition':'LOCAL_FIXTURE','status':status});route.fulfill(status=status,headers={'Access-Control-Allow-Origin':'*'},json=data);return
+           # The original LINE SDK tag is blocked. No LINE login or message action is ever executed.
+           report['blocked_external'].append({'method':method,'host':u.netloc,'path':path});route.abort('blockedbyclient')
+          def shoot(page,name,role,selector=None):
+           if selector:page.locator(selector).first.wait_for(state='visible',timeout=7000)
+           page.wait_for_timeout(350); fn=name+'.png'; p=OUT/fn;page.screenshot(path=str(p),full_page=True,animations='disabled');
+           with Image.open(p) as im: dims=im.size
+           report['screens'].append({'file':fn,'role':role,'route':page.url,'source_sha':SHA,'captured_at':datetime.datetime.now(datetime.timezone.utc).isoformat(),'dimensions':dims,'sha256':hashlib.sha256(p.read_bytes()).hexdigest(),'viewport':page.viewport_size,'condition':'original front-end; fictional mock API; no real connection','horizontal_overflow':page.evaluate('document.documentElement.scrollWidth > innerWidth + 2')});save()
+          def click(page,sel):page.locator(sel).first.click(timeout=7000);page.wait_for_timeout(400)
+          def visible(page,sel):page.locator(sel).first.wait_for(state='visible',timeout=7000)
+          def role_session(ctx,filename,role,views):
+           p=ctx.new_page();p.goto(BASE+filename,wait_until='domcontentloaded');shoot(p,role+'-login',role)
+           if role=='member':
+            check('member link request screen',lambda:(click(p,'#showLink'),shoot(p,'member-link','member','#linkPanel'),click(p,'#cancelLink')))
+            click(p,'#demoLogin');visible(p,'#portal');shoot(p,'member-portal','member','#portal');check('member mock session restore',lambda:(p.reload(wait_until='domcontentloaded'),visible(p,'#portal'),shoot(p,'member-reload','member','#portal')))
+           else:
+            click(p,'#careplanQuickLogin');visible(p,'#appPanel');shoot(p,role+'-dashboard',role,'#appPanel')
+            for v in views:
+             check(role+' '+v,lambda v=v:(click(p,'[data-view="'+v+'"]'),shoot(p,role+'-'+v,role,'#appPanel')))
+            if role in ('owner','staff'):
+             def detail():
+              click(p,'[data-view="clients"]');click(p,'[data-client="client-1"]');visible(p,'#detailClientName');assert client['fullName'] in p.locator('#detailClientName').inner_text();shoot(p,role+'-client-detail',role,'#detailClientName')
+             check(role+' client detail',detail)
+            if role=='staff':
+             for name,button,form in [('monitoring','#newMonitoring','#monitoringForm'),('coordination','#newCoordination','#coordinationForm'),('handoff','#newHandoff','#handoffForm')]:
+              check('staff '+name+' form',lambda name=name,button=button,form=form:(click(p,button),shoot(p,'staff-'+name,'staff',form)))
+             def completion():
+              click(p,'[data-view="today"]');click(p,'[data-appointment="appointment-1"][data-status="completed"]');assert appointment['status']=='completed';p.reload(wait_until='domcontentloaded');visible(p,'#appPanel');shoot(p,'staff-completed-reload','staff','#appPanel')
+             check('staff appointment completion and reload (mock)',completion)
+           def support():
+            click(p,'#cp-support-entry');shoot(p,role+'-support',role,'#cp-support-dialog[open]');assert p.locator('#cp-support-dialog .cp-support-card').count()==3
+            click(p,'#cp-support-dialog .cp-support-close')
+           check(role+' support three cards',support);p.close()
+          with sync_playwright() as pw:
+           browser=pw.chromium.launch(headless=True,args=['--host-resolver-rules=MAP * ~NOTFOUND','--disable-background-networking','--disable-sync','--no-first-run'])
+           for role,file,width,height,views in [('public','index.html',390,844,[]),('owner','owner.html',1440,1000,['calendar','intakes','clients','links','monitoring','documents','notifications','settings','system']),('ipad','owner-ipad.html',1024,768,['today','approval','deadline','staff','system']),('staff','staff.html',390,844,['today','clients']),('member','member.html',390,844,[])]:
+            ctx=browser.new_context(viewport={'width':width,'height':height},locale='ja-JP',timezone_id='Asia/Tokyo',service_workers='block',is_mobile=width<500,has_touch=width<1100,device_scale_factor=1)
+            ctx.route('**/*',route_handler);ctx.route_web_socket('**/*',lambda ws:ws.close());ctx.on('page',lambda p:p.on('pageerror',lambda e:report['page_errors'].append(str(e))))
+            if role=='public':
+             def public():
+              p=ctx.new_page();p.goto(BASE+file,wait_until='domcontentloaded');shoot(p,'public-consultation',role,'#intakeForm');p.close()
+             check('public consultation form (no submit)',public)
+            else:check(role+' role session',lambda:role_session(ctx,file,role,views))
+            ctx.close();save()
+           browser.close()
+          report['summary']={'passed':sum(x['result']=='PASS' for x in report['checks']),'failed':sum(x['result']=='FAIL' for x in report['checks']),'screens':len(report['screens']),'external_requests_forwarded':0,'external_requests_blocked':len(report['blocked_external']),'unexpected_api':len(report['unexpected_api']),'page_errors':len(report['page_errors']),'overflow_screens':sum(s['horizontal_overflow'] for s in report['screens'])}
+          report['ok']=report['summary']['failed']==0 and not report['page_errors'] and not report['unexpected_api'] and not report['summary']['overflow_screens'];save();print(json.dumps(report['summary'],ensure_ascii=False));raise SystemExit(0 if report['ok'] else 1)
+          PY_CAPTURE
+          python "$RUNNER_TEMP/careplan-capture.py"
+      - name: Upload evidence even when QA fails
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: careplan-proposal-isolated-capture-20261216
+          path: CAREPLAN_CAPTURE_EVIDENCE/
+          if-no-files-found: warn
+          retention-days: 14
