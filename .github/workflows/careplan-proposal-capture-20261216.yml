@@ -79,7 +79,7 @@ jobs:
           # Verify the official embedded JPEG before extracting it; never use stock or generated art.
           def photo():
            p=PRODUCT/'flyer-careplan.html'; blob=subprocess.check_output(['git','-C',str(PRODUCT),'hash-object',str(p)],text=True).strip(); assert blob=='506e7776829f1bd0a2b80e7f42f708330569a3d8',blob
-           html=p.read_text(encoding='utf-8'); tags=re.findall(r'<img\b[^>]*>',html,re.I|re.S); tags=[x for x in tags if 'hero-photo' in x]; assert len(tags)==1,'hero-photo not unique'; m=re.search(r'data:image/jpeg;base64,([A-Za-z0-9+/=\s]+)',tags[0]); assert m,'missing JPEG'; raw=base64.b64decode(re.sub(r'\s','',m.group(1)),validate=True); out=OUT/'cover-careplan.jpg'; out.write_bytes(raw)
+           html=p.read_text(encoding='utf-8'); tags=re.findall(r'<div\b[^>]*\bclass=["\x27]hero-photo["\x27][^>]*>\s*(<img\b[^>]*>)',html,re.I|re.S); assert len(tags)==1,'hero-photo not unique'; m=re.search(r'data:image/jpeg;base64,([A-Za-z0-9+/=\s]+)',tags[0]); assert m,'missing JPEG'; raw=base64.b64decode(re.sub(r'\s','',m.group(1)),validate=True); out=OUT/'cover-careplan.jpg'; out.write_bytes(raw)
            with Image.open(out) as im: im.verify()
            with Image.open(out) as im: dims=im.size
            report['cover']={'file':out.name,'sha256':hashlib.sha256(raw).hexdigest(),'dimensions':dims,'source_blob':blob,'source':'https://github.com/dpromstk2000-lab/dpro-line-systems-site/blob/'+PSHA+'/flyer-careplan.html'}
